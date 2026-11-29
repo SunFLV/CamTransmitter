@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    故意是空的。
+
+    `pc\Directory.Build.props` 设的是 Nullable / ImplicitUsings / LangVersion / Version ——
+    全是 .NET 的属性。MSBuild 的 C++ targets 会忽略它们，所以继承下来本身无害；
+    但那意味着将来有人在那个文件里加一条 C++ 也认得的属性时，会莫名其妙地作用到这儿。
+    空文件把继承掐断，代价为零。
+  -->
+</Project>

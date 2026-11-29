@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{7B3E5A21-9C4F-4D6A-B8E2-1F0C3D9A6E55}</ProjectGuid>
+    <RootNamespace>CamTransmitterVcamSource</RootNamespace>
+    <!-- 只做 x64。Frame Server 只有 x64 的，32 位那份没人加载。 -->
+    <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+    <WholeProgramOptimization Condition="'$(Configuration)'=='Release'">true</WholeProgramOptimization>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <PropertyGroup>
+    <!-- 输出和中间产物都收在 pc/native 下面，别撒进工程目录。
+         .gitignore 里那几条 pc/native/**/{Debug,Release,x64,Win32}/ 覆盖不到
+         顶层的 bin/ 和 obj/，两个都要单独加（见 pc/native/.gitignore）。 -->
+    <!-- 用 MSBuildThisFileDirectory 而不是 SolutionDir：后者在直接编 .vcxproj
+         （不经过 .sln）时是空的，OutDir 会变成一个叫 `*Undefined*` 的目录。
+         这条路径不管从哪边进来都落在 pc/native/bin 和 pc/native/obj。 -->
+    <OutDir>$(MSBuildThisFileDirectory)..\bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildThisFileDirectory)..\obj\$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
+    <TargetName>CamTransmitterVcamSource</TargetName>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <!-- /utf-8 是必需的，不是锦上添花：这些源文件带中文注释并以 UTF-8 存盘，
+           而 MSVC 默认按系统 ANSI 代码页（中文机器上是 GBK）读源文件。
+           误读注释通常没事，但注释里任何以 0x5C（'\'）结尾的字节序列会**吃掉换行**，
+           让下一行代码变成注释的一部分 —— 那种 bug 报的错和原因隔着十万八千里。 -->
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>
+        WIN32;_WINDOWS;_USRDLL;_WINDLL;
+        UNICODE;_UNICODE;
+        WIN32_LEAN_AND_MEAN;NOMINMAX;
+        _WIN32_WINNT=0x0A00;
+        NTDDI_VERSION=0x0A00000C;
+
+        %(PreprocessorDefinitions)
+      </PreprocessorDefinitions>
+      <!-- NTDDI_VERSION 是显式给的，别赌 SDK 默认值：
+           mfvirtualcamera.h 里 IMFVirtualCamera 那一整块被
+           `#if (NTDDI_VERSION >= NTDDI_WIN10_CO)` 挡着，而 NTDDI_WIN10_CO = 0x0A00000B。
+           别指望 _WIN32_WINNT=0x0A00 能推出来 —— WINVER 只是 0x0A00，
+           和 NTDDI 那套 0x0A00xxxx 不是一个量纲（这也是 SDK 里最容易看错的一处）。
+           这里用 NTDDI_WIN10_NI（0x0A00000C，本机 SDK 里最高的具名值）。 -->
+      <AdditionalUsingDirectories>%(AdditionalUsingDirectories)</AdditionalUsingDirectories>
+    </ClCompile>
+    <Link>
+      <!-- mfplat: MFCreateEventQueue / MFCreateMemoryBuffer / MFCreateSample ...
+           mfuuid: MF_MT_* / MFSampleExtension_* 这些 GUID 的符号（mfapi.h 里是 extern，
+                   值在 mfuuid.lib 里；少了它是一串 LNK2001）
+           ole32:  CoTaskMemFree / PropVariantClear 之类
+           mfsensorgroup: MFCreateSensorProfileCollection（源属性里那个
+                   MF_DEVICEMFT_SENSORPROFILE_COLLECTION 的值必须由它造出来，
+                   见 VcamSource::Initialize 里的注释）。
+                   ★ 和下面 vcamctl 的注释是同一句提醒的两次：这个 lib 装的东西
+                   不都在 mfplat 里。MFCreateVirtualCamera 也在这里，但那个只有
+                   vcamctl 需要 —— 本 DLL 不要它。 -->
+      <AdditionalDependencies>mfplat.lib;mfsensorgroup.lib;mfuuid.lib;ole32.lib;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <ModuleDefinitionFile>CamTransmitterVcamSource.def</ModuleDefinitionFile>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <!-- 这个 DLL 装进的是我们自己的目录，不做并行加载隔离。 -->
+      <RandomizedBaseAddress>true</RandomizedBaseAddress>
+      <DataExecutionPrevention>true</DataExecutionPrevention>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <!-- Debug：/MTd（静态调试 CRT） -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <!-- ★ /MTd 而不是 /MDd。理由见 Release 那一节，Debug 也一样。 -->
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <Optimization>Disabled</Optimization>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Link>
+      <OptimizeReferences>false</OptimizeReferences>
+      <EnableCOMDATFolding>false</EnableCOMDATFolding>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <!-- Release：/MT（静态 CRT） -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <!-- ★★ /MT 而不是 /MD，这条是硬性的 ★★
+           这个 DLL 被装进一个**我们不拥有的进程**（session 0 的 svchost，
+           身份 NT AUTHORITY\LocalService），旁边没法保证有 VC 运行时。
+           /MD 一旦碰上缺 VCRUNTIME140.dll 的环境，失败方式是
+           「摄像头就是不出现」—— 没有错误码，没有事件日志，只能靠猜。
+
+           代价：**绝不能跨 COM 边界传 CRT 拥有的内存**。这条在现有设计里
+           自然满足 —— 跨边界的只有 COM 接口指针和 MF 自己分配的对象
+           （MFCreateMemoryBuffer / MFCreateSample），没有一个是我们的 new/delete。 -->
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Link>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="AttributeLog.cpp" />
+    <ClCompile Include="ClassFactory.cpp" />
+    <ClCompile Include="dllmain.cpp" />
+    <ClCompile Include="Guids.cpp" />
+    <ClCompile Include="Log.cpp" />
+    <ClCompile Include="LoggingAttributes.cpp" />
+    <ClCompile Include="MediaTypeHelpers.cpp" />
+    <ClCompile Include="Nv12.cpp" />
+    <ClCompile Include="ShmemFrameSource.cpp" />
+    <ClCompile Include="SyntheticFrameSource.cpp" />
+    <ClCompile Include="VcamActivate.cpp" />
+    <ClCompile Include="VcamConfig.cpp" />
+    <ClCompile Include="VcamSource.cpp" />
+    <ClCompile Include="VcamStream.cpp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClInclude Include="AttributeLog.h" />
+    <ClInclude Include="AttributesForward.h" />
+    <ClInclude Include="ClassFactory.h" />
+    <ClInclude Include="Clock.h" />
+    <ClInclude Include="Common.h" />
+    <ClInclude Include="FrameSource.h" />
+    <ClInclude Include="Guids.h" />
+    <ClInclude Include="GuidUtil.h" />
+    <ClInclude Include="InterfaceName.h" />
+    <ClInclude Include="Log.h" />
+    <ClInclude Include="LoggingAttributes.h" />
+    <ClInclude Include="MediaTypeHelpers.h" />
+    <ClInclude Include="Nv12.h" />
+    <ClInclude Include="ShmemFrameSource.h" />
+    <ClInclude Include="SyntheticFrameSource.h" />
+    <ClInclude Include="UniqueHandle.h" />
+    <ClInclude Include="VcamActivate.h" />
+    <ClInclude Include="VcamConfig.h" />
+    <ClInclude Include="VcamSource.h" />
+    <ClInclude Include="VcamStream.h" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="CamTransmitterVcamSource.def" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

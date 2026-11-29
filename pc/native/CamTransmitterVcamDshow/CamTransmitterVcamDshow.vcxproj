@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{C81A6D42-3F57-4E90-B6D3-9A2E5C7F1B08}</ProjectGuid>
+    <RootNamespace>CamTransmitterVcamDshow</RootNamespace>
+    <!-- 只做 x64。消费应用（Chrome/OBS/ffmpeg）基本都是 x64，
+         而且注册表那一半本身也是按位数分视图的（见 docs/dshow-backend.md）。 -->
+    <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+    <WholeProgramOptimization Condition="'$(Configuration)'=='Release'">true</WholeProgramOptimization>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <PropertyGroup>
+    <!-- 输出和中间产物都收在 pc/native 下面，和 MF 那个 DLL **同一个 OutDir** ——
+         这是刻意的：App 的 csproj 只从一个目录取原生文件
+         （$(VcamNativeDir) = pc/native/bin/x64/Release），换目录就得改那边。 -->
+    <OutDir>$(MSBuildThisFileDirectory)..\bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildThisFileDirectory)..\obj\$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
+    <TargetName>CamTransmitterVcamDshow</TargetName>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <!-- /utf-8 是必需的，不是锦上添花：这些源文件带中文注释并以 UTF-8 存盘，
+           而 MSVC 默认按系统 ANSI 代码页（中文机器上是 GBK）读源文件。
+           误读注释通常没事，但注释里任何以 0x5C（'\'）结尾的字节序列会**吃掉换行**，
+           让下一行代码变成注释的一部分。 -->
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <!-- ★ 共享核心（FrameSource.h / ShmemFrameSource.* / SyntheticFrameSource.* /
+           Nv12.* / VcamConfig.* / Log.* / Guids.* / Clock.h）在隔壁那个工程目录里，
+           这里只是把那个目录加进搜索路径，源码本身**一份都不复制**。
+           两个 DLL 编译同一份 .cpp 是仓库里已有的模式（vcamctl 也是这么干的）。 -->
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)..\CamTransmitterVcamSource;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>
+        WIN32;_WINDOWS;_USRDLL;_WINDLL;
+        UNICODE;_UNICODE;
+        WIN32_LEAN_AND_MEAN;NOMINMAX;
+        _WIN32_WINNT=0x0A00;
+        NTDDI_VERSION=0x0A00000C;
+
+        %(PreprocessorDefinitions)
+      </PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <!-- strmiids: strmif.h / uuids.h 里那些 GUID（MEDIATYPE_Video、MEDIASUBTYPE_NV12、
+                    AMPROPSETID_Pin、PIN_CATEGORY_CAPTURE、CLSID_VideoInputDeviceCategory、
+                   CLSID_MemoryAllocator、CLSID_FilterMapper2 …）。
+                   ★ 和 MF 那侧同一个坑：这些头里写的是 extern，值在 lib 里，
+                   少一个是一串指名道姓的 LNK2001。
+         quartz:   CLSID_FilterGraph / CLSID_FilterMapper2 这些**对象**的实现在 quartz.dll 里，
+                   我们 CoCreateInstance 它们，所以进程里必须有 quartz 的引用计数。
+                   它是系统组件（Windows 自带），不是第三方依赖。
+         advapi32: 注册表那一半（RegCreateKeyExW / RegDeleteTreeW），
+                   以及共享核心里建段的 SDDL（ConvertStringSecurityDescriptorToSecurityDescriptorW）。
+         ole32:    CoTaskMemAlloc / CoCreateInstance。
+         oleaut32: VARIANT / SysAllocString 那一族（strmif.h 的接口签名里出现过）。
+         uuid:     IID/CLSID 的另一种取址方式（和 strmiids 不重复但都便宜）。
+
+         ★★ **故意没有 mfplat.lib / mfuuid.lib** ★★
+            原先的 MF 工程里那份依赖已经在这一轮从共享核心里摘干净了
+            （MFGetSystemTime → Clock.h 的 NowHns、MF_E_SHUTDOWN → VCM_E_SHUTDOWN）。
+            哪天这里突然报一个 `MFCreateXxx` 未解析，不是「少了个 lib」，
+            而是有人往共享源码里新加了 MF 调用 —— 那正是这个工程存在的意义：把它挡下来。 -->
+      <AdditionalDependencies>strmiids.lib;quartz.lib;advapi32.lib;ole32.lib;oleaut32.lib;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <ModuleDefinitionFile>CamTransmitterVcamDshow.def</ModuleDefinitionFile>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <RandomizedBaseAddress>true</RandomizedBaseAddress>
+      <DataExecutionPrevention>true</DataExecutionPrevention>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <!-- Debug：/MTd（静态调试 CRT） -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <Optimization>Disabled</Optimization>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Link>
+      <OptimizeReferences>false</OptimizeReferences>
+      <EnableCOMDATFolding>false</EnableCOMDATFolding>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <!-- Release：/MT（静态 CRT） -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <!-- ★★ /MT 而不是 /MD，这条是硬性的，而且这一侧的宿主比 MF 那侧更杂 ★★
+           这个 DLL 被装进的是**任意消费应用**的进程（Chrome、OBS、Zoom、ffmpeg……
+           它们各自带什么版本的 VC 运行时不归我们管）。/MD 一旦碰上缺
+           VCRUNTIME140.dll 的环境，失败方式是「在这个软件里摄像头就是不出画面」——
+           没有错误码，没有事件日志。
+
+           代价：**绝不能跨 COM 边界传 CRT 拥有的内存**。这条在现有设计里自然满足 ——
+           跨边界的只有 COM 接口指针和 CoTaskMemAlloc 出来的东西，
+           没有一个是我们的 new/delete（`Log()` 返回的 std::string 只在 DLL 内部用）。 -->
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Link>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <!-- 本工程自己的 -->
+    <ClCompile Include="ClassFactory.cpp" />
+    <ClCompile Include="dllmain.cpp" />
+    <ClCompile Include="Enumerators.cpp" />
+    <ClCompile Include="MediaTypeUtils.cpp" />
+    <ClCompile Include="VcamFilter.cpp" />
+    <ClCompile Include="VcamOutPin.cpp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ★ 共享核心：**编译隔壁那个目录里的同一份源文件**，不是副本。
+         这份清单要和 CamTransmitterVcamSource.vcxproj 里对应的那几项
+         保持一致（多一个少一个的症状是链接期缺符号，还好查；
+         但**改了两边不同步**的症状是「MF 那边好了、DShow 这边没有」，那就难查了）。 -->
+    <ClCompile Include="..\CamTransmitterVcamSource\Guids.cpp" />
+    <ClCompile Include="..\CamTransmitterVcamSource\Log.cpp" />
+    <ClCompile Include="..\CamTransmitterVcamSource\Nv12.cpp" />
+    <ClCompile Include="..\CamTransmitterVcamSource\ShmemFrameSource.cpp" />
+    <ClCompile Include="..\CamTransmitterVcamSource\SyntheticFrameSource.cpp" />
+    <ClCompile Include="..\CamTransmitterVcamSource\VcamConfig.cpp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClInclude Include="ClassFactory.h" />
+    <ClInclude Include="DshowCommon.h" />
+    <ClInclude Include="Enumerators.h" />
+    <ClInclude Include="MediaTypeUtils.h" />
+    <ClInclude Include="VcamFilter.h" />
+    <ClInclude Include="VcamOutPin.h" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 共享核心的头（同样来自隔壁目录，列出来只是为了在解决方案资源管理器里看得见） -->
+    <ClInclude Include="..\CamTransmitterVcamSource\Clock.h" />
+    <ClInclude Include="..\CamTransmitterVcamSource\Common.h" />
+    <ClInclude Include="..\CamTransmitterVcamSource\FrameSource.h" />
+    <ClInclude Include="..\CamTransmitterVcamSource\GuidUtil.h" />
+    <ClInclude Include="..\CamTransmitterVcamSource\Guids.h" />
+    <ClInclude Include="..\CamTransmitterVcamSource\Log.h" />
+    <ClInclude Include="..\CamTransmitterVcamSource\Nv12.h" />
+    <ClInclude Include="..\CamTransmitterVcamSource\ShmemFrameSource.h" />
+    <ClInclude Include="..\CamTransmitterVcamSource\SyntheticFrameSource.h" />
+    <ClInclude Include="..\CamTransmitterVcamSource\UniqueHandle.h" />
+    <ClInclude Include="..\CamTransmitterVcamSource\VcamConfig.h" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="CamTransmitterVcamDshow.def" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

@@ -1,0 +1,349 @@
+<Window x:Class="CamTransmitter.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CamTransmitter" Height="620" Width="1080"
+        MinHeight="460" MinWidth="820"
+        Background="{StaticResource Bg}"
+        Foreground="{StaticResource Fg}">
+  <Grid Margin="10">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="130" />
+    </Grid.RowDefinitions>
+
+    <!-- ===== 顶部：链路状态 ===== -->
+    <Border Grid.Row="0" Background="{StaticResource Panel}" CornerRadius="6"
+            Padding="12,9" Margin="0,0,0,10">
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <Ellipse x:Name="StatusDot" Grid.Row="0" Grid.Column="0" Width="10" Height="10"
+                 Fill="{StaticResource Warn}" VerticalAlignment="Center" Margin="0,0,10,0" />
+
+        <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Text="{Binding StatusText}" FontSize="14" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding DeviceText}" Style="{StaticResource Label}" FontSize="12" Margin="0,3,0,0" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock x:Name="DecodeStats" Style="{StaticResource Label}" Margin="0,0,14,0" />
+          <TextBlock Text="{Binding IsLiveText}" Style="{StaticResource Label}" Margin="0,0,14,0" />
+          <TextBlock Text="{Binding CodecText}" Style="{StaticResource Label}" />
+        </StackPanel>
+
+        <!--
+          设备选择 + 无线连接。放在这一块里而不是单开一个面板：「链路现在什么状况」
+          和「用的是哪台」本来就是同一个问题的两面，分开放用户得在两处之间来回对。
+          接了两台手机时隧道会进 Ambiguous 状态，那时候唯一能做的动作就在这里。
+
+          用 Grid 而不是横排 StackPanel：右边那组 IP 连接控件不能被左边那句
+          「adb 看到 N 台」推到窗口外面去 —— 和下面虚拟摄像头那一行同一个理由。
+
+          ★ IP 连接这个入口不是可有可无的装饰：这台机器上 `adb mdns services` 永远是空的
+          （手机的 mDNS 公告过不来），所以把手动 `adb connect` 搬进界面是**唯一**的路。
+        -->
+        <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Margin="20,9,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+
+          <StackPanel Grid.Column="0" Orientation="Horizontal">
+            <TextBlock Text="设备" Style="{StaticResource Label}" />
+            <ComboBox x:Name="DeviceBox" DisplayMemberPath="Label" MinWidth="300"
+                      Margin="8,0,0,0" SelectionChanged="DeviceBox_SelectionChanged" />
+            <TextBlock x:Name="DeviceHint" Style="{StaticResource Label}" Margin="10,0,0,0" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="2" Orientation="Horizontal">
+            <TextBlock Text="无线连接" Style="{StaticResource Label}" />
+            <!--
+              占位提示用一层灰字叠出来的：WPF 的 TextBox 没有 Placeholder 属性。
+              关掉命中测试，否则点它会点到这层字、点不进输入框。
+              地址要连端口一起填：端口每次开关「无线调试」都会变，替用户猜一个
+              只会换一种连不上的失败。
+            -->
+            <Grid Margin="8,0,0,0" VerticalAlignment="Center">
+              <TextBox x:Name="ConnectBox" MinWidth="190"
+                       ToolTip="手机上「无线调试」界面里那个地址，形如 192.168.1.88:44597。端口每次重开无线调试都会变，所以要用手机上现在显示的那个。" />
+              <TextBlock Text="192.168.1.88:44597" IsHitTestVisible="False"
+                         Margin="7,0,0,0" Foreground="{StaticResource Muted}">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Text, ElementName=ConnectBox}" Value="">
+                        <Setter Property="Visibility" Value="Visible" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+            </Grid>
+            <Button x:Name="ConnectButton" Content="连接" Margin="8,0,0,0" Padding="12,2"
+                    Click="ConnectButton_Click" />
+          </StackPanel>
+        </Grid>
+
+        <!--
+          虚拟摄像头那一侧的状态。**和上面那行「用的是哪台手机」是两件事**：
+          段是相机 App 里那个「CamTransmitter」摄像头建的，PC 这边只是打开它往里发帧。
+          这一侧以前在界面上一个字都没有 —— 出问题只能去相机 App 里看有没有画面，
+          分不清是段没建、建了但帧发不进去、还是尺寸对不上整帧在丢。
+        -->
+        <!--
+          这一行用 Grid 而不是 StackPanel：状态文字会被挤窄，两个按钮不会被顶出窗口。
+          （横排 StackPanel 里子元素都按自己的期望宽度摆，长文字会把按钮推到看不见的地方。）
+        -->
+        <Grid Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Margin="20,7,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+
+          <Ellipse x:Name="VcamDot" Grid.Column="0" Width="8" Height="8" Fill="{StaticResource Warn}"
+                   VerticalAlignment="Center" Margin="0,0,8,0" />
+          <TextBlock x:Name="VcamStatus" Grid.Column="1" Style="{StaticResource Label}"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+
+          <!--
+            后端下拉框 + 装 / 卸 + 启 / 停。**文案按状态换**，和手机端那两个按钮（开始/停止、
+            隐藏预览/显示预览）同一套写法 —— 这里没有菜单体系，加一个菜单只为放几个动词不划算。
+
+            后端决定装哪个 DLL、以及「启动/停止」有没有意义：MF 有 start/stop 那个宿主进程，
+            DirectShow 滤镜在消费进程里、装了就在，所以后者的「启动/停止」要置灰（见
+            ApplyVcamButtons）—— 界面不撒谎优先于按钮对称。
+
+            「安装」是唯一会弹 UAC 的动作（vcamctl register 要写 %ProgramFiles% 和 HKLM）；
+            「启动」不用提权（默认只对当前用户开放），「停止」也不用（停止事件是 Local 命名空间的）。
+            状态与可用性由 ApplyVcamButtons() 每秒刷新，见 MainWindow.xaml.cs。
+          -->
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <ComboBox x:Name="VcamBackendBox" DisplayMemberPath="Label" MinWidth="170"
+                      Margin="14,0,8,0" SelectionChanged="VcamBackendBox_SelectionChanged" />
+            <Button x:Name="VcamInstallButton" Content="安装虚拟摄像头"
+                    Margin="0,0,0,0" Padding="10,2" Click="VcamInstallButton_Click" />
+            <Button x:Name="VcamRunButton" Content="启动"
+                    Margin="8,0,0,0" Padding="10,2" Click="VcamRunButton_Click" />
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Border>
+
+    <!-- ===== 中部：预览 + 设置 ===== -->
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="330" />
+      </Grid.ColumnDefinitions>
+
+      <!-- 预览区。第一帧解出来之前盖着占位层 —— 空白的黑框让人分不清
+           「连上了但手机没推」还是「推了但解码坏了」。 -->
+      <Border Grid.Column="0" Background="#0E0E11" CornerRadius="6"
+              BorderBrush="{StaticResource Line}" BorderThickness="1" Margin="0,0,10,0">
+        <Grid>
+          <Image x:Name="PreviewImage" Stretch="Uniform" />
+          <StackPanel x:Name="PreviewPlaceholder" VerticalAlignment="Center"
+                      HorizontalAlignment="Center">
+            <TextBlock Text="还没有画面" FontSize="15" HorizontalAlignment="Center" />
+            <TextBlock Style="{StaticResource Label}" HorizontalAlignment="Center"
+                       Margin="0,6,0,0" TextWrapping="Wrap" MaxWidth="360"
+                       Text="链路上跑起来之后，这里会显示手机摄像头的实时画面。" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!--
+        设置面板。分成上下两块，**因为它们的归属根本不同**：
+        上面那块改的是手机，每一条都要过控制通道；下面那块改的是这台电脑，
+        手机既不知道也不关心。这一区分必须看得见 —— 所以下面那块固定贴在底部，
+        不跟着上面那块一起滚，也不跟着 CanEdit 一起变灰。
+      -->
+      <Border Grid.Column="1" Background="{StaticResource Panel}" CornerRadius="6" Padding="12">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+
+          <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel IsEnabled="{Binding CanEdit}">
+
+              <TextBlock Text="设置" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" />
+
+              <TextBlock x:Name="CapsHint" Style="{StaticResource Label}"
+                         TextWrapping="Wrap" Foreground="{StaticResource Warn}"
+                         Visibility="Collapsed" Margin="0,0,0,8" />
+
+              <TextBlock Text="分辨率" Style="{StaticResource Label}" />
+              <ComboBox x:Name="SizeBox" DisplayMemberPath="Label"
+                        ItemsSource="{Binding Sizes}" SelectedItem="{Binding Size, Mode=OneWay}"
+                        SelectionChanged="SizeBox_SelectionChanged" />
+
+              <TextBlock Text="帧率" Style="{StaticResource Label}" Margin="0,8,0,0" />
+              <ComboBox x:Name="FpsBox" DisplayMemberPath="Label"
+                        ItemsSource="{Binding FpsOptions}" SelectedItem="{Binding Fps, Mode=OneWay}"
+                        SelectionChanged="FpsBox_SelectionChanged" />
+
+              <TextBlock Text="码率" Style="{StaticResource Label}" Margin="0,8,0,0" />
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Slider x:Name="BitrateSlider" Grid.Column="0"
+                        Minimum="{Binding BitrateSliderMin}" Maximum="{Binding BitrateSliderMax}"
+                        SmallChange="{Binding BitrateSliderStep}" TickFrequency="{Binding BitrateSliderStep}"
+                        LargeChange="{Binding BitrateSliderStep}" IsSnapToTickEnabled="True"
+                        Value="{Binding Bitrate, Mode=TwoWay}" />
+                <TextBlock Grid.Column="1" Text="{Binding BitrateText}" Style="{StaticResource Label}"
+                           MinWidth="72" TextAlignment="Right" Margin="8,0,0,0" />
+              </Grid>
+
+              <TextBlock Text="镜头" Style="{StaticResource Label}" Margin="0,8,0,0" />
+              <ComboBox x:Name="LensBox" DisplayMemberPath="Label"
+                        ItemsSource="{Binding Lenses}" SelectedItem="{Binding Lens, Mode=OneWay}"
+                        SelectionChanged="LensBox_SelectionChanged" />
+
+              <TextBlock Text="变焦" Style="{StaticResource Label}" Margin="0,8,0,0" />
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Slider x:Name="ZoomSlider" Grid.Column="0"
+                        Minimum="{Binding ZoomMin}" Maximum="{Binding ZoomMax}"
+                        SmallChange="0.1" LargeChange="0.5"
+                        Value="{Binding Zoom, Mode=TwoWay}" />
+                <TextBlock Grid.Column="1" Text="{Binding ZoomText}" Style="{StaticResource Label}"
+                           MinWidth="72" TextAlignment="Right" Margin="8,0,0,0" />
+              </Grid>
+
+              <TextBlock Text="防抖" Style="{StaticResource Label}" Margin="0,8,0,0" />
+              <ComboBox x:Name="StabBox" DisplayMemberPath="Label"
+                        ItemsSource="{Binding Stabilizations}" SelectedItem="{Binding Stabilization, Mode=OneWay}"
+                        SelectionChanged="StabBox_SelectionChanged" />
+
+              <TextBlock Text="对焦" Style="{StaticResource Label}" Margin="0,8,0,0" />
+              <ComboBox x:Name="AfBox" DisplayMemberPath="Label"
+                        ItemsSource="{Binding AfModes}" SelectedItem="{Binding AfMode, Mode=OneWay}"
+                        SelectionChanged="AfBox_SelectionChanged" />
+
+              <TextBlock Text="曝光补偿" Style="{StaticResource Label}" Margin="0,8,0,0" />
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Slider x:Name="ExposureSlider" Grid.Column="0"
+                        Minimum="{Binding ExposureMin}" Maximum="{Binding ExposureMax}"
+                        SmallChange="1" LargeChange="3" IsSnapToTickEnabled="True" TickFrequency="1"
+                        Value="{Binding Exposure, Mode=TwoWay}" />
+                <TextBlock Grid.Column="1" Text="{Binding ExposureText}" Style="{StaticResource Label}"
+                           MinWidth="72" TextAlignment="Right" Margin="8,0,0,0" />
+              </Grid>
+
+              <CheckBox x:Name="HdrBox" Content="HDR（10-bit / HEVC）" Margin="0,14,0,0"
+                        Foreground="{StaticResource Fg}"
+                        IsChecked="{Binding Hdr, Mode=OneWay}"
+                        IsEnabled="{Binding HdrAvailable}"
+                        Checked="HdrBox_Changed" Unchecked="HdrBox_Changed" />
+
+              <TextBlock x:Name="HdrNote" Style="{StaticResource Label}" FontSize="11"
+                         TextWrapping="Wrap" Margin="0,4,0,0" />
+
+              <TextBlock Text="{Binding LastResult}" Style="{StaticResource Label}"
+                         TextWrapping="Wrap" Margin="0,14,0,0" />
+
+              <Button x:Name="KeyFrameButton" Content="请求关键帧" Margin="0,12,0,0" Padding="0,6"
+                      Click="KeyFrameButton_Click" />
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- 画面方向：**故意不吃 CanEdit**。它改的是这台电脑上的两样东西
+               （屏幕上的预览 + 发给虚拟摄像头的像素），一件都不发命令给手机，
+               所以断开连接也该能拨。手机屏幕上那个预览的朝向是另一回事 —— 实机上两边
+               本来就不一样（MIX Flip 折叠态尤其明显），一个值修不了两边。 -->
+          <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <Border Height="1" Background="{StaticResource Line}" Margin="0,0,0,10" />
+
+            <TextBlock Text="画面（仅本机）" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <!-- ★ 下面这句话以前写的是「也不动推流里的像素」，那现在是假的：
+                 旋转同时落在发给虚拟摄像头的像素上。**不能省略「依旧不发命令给手机」那半句**
+                 —— 「本机」这个区分是这块面板存在的理由。 -->
+            <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Text="同时作用在这台电脑上的预览和发给虚拟摄像头的画面，依旧不发命令给手机，手机屏幕上那个预览的朝向不受影响。" />
+
+            <TextBlock Text="旋转" Style="{StaticResource Label}" />
+            <ComboBox x:Name="RotationBox" DisplayMemberPath="Label" Margin="0,2,0,0"
+                      SelectionChanged="RotationBox_SelectionChanged" />
+
+            <CheckBox x:Name="MirrorBox" Content="水平翻转" Margin="0,10,0,0"
+                      Foreground="{StaticResource Fg}"
+                      Checked="MirrorBox_Changed" Unchecked="MirrorBox_Changed" />
+
+            <Button Content="打开 OBS 采集窗口" Margin="0,10,0,0" Padding="10,4"
+                    HorizontalAlignment="Left" Click="OpenObsCaptureWindow_Click" />
+            <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="零重编码：OBS 用「窗口采集」选「CamTransmitter OBS」，看到的就是抠像后的画面。窗口不要最小化。" />
+
+            <Border Height="1" Background="{StaticResource Line}" Margin="0,12,0,8" />
+            <TextBlock Text="实时人物抠像（PC 端）" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Text="解码之后、送虚拟摄像头之前处理；和手机端抠像可以同时开，方便 A/B 对比。透明在视频里落成绿幕。" />
+            <CheckBox x:Name="MattingBox" Content="开启 PC 抠像" Foreground="{StaticResource Fg}"
+                      Checked="MattingBox_Changed" Unchecked="MattingBox_Changed" />
+            <TextBlock Text="抠像显卡" Style="{StaticResource Label}" Margin="0,8,0,0" />
+            <ComboBox x:Name="MattingGpuBox" DisplayMemberPath="Label" Margin="0,2,0,0"
+                      SelectionChanged="MattingGpuBox_SelectionChanged" />
+            <TextBlock Text="背景" Style="{StaticResource Label}" Margin="0,8,0,0" />
+            <ComboBox x:Name="MattingBackgroundBox" DisplayMemberPath="Label" Margin="0,2,0,0"
+                      SelectionChanged="MattingBackgroundBox_SelectionChanged" />
+            <TextBlock Text="背景图片路径（image 模式）" Style="{StaticResource Label}" Margin="0,8,0,0" />
+            <TextBox x:Name="MattingImagePathBox" Margin="0,2,0,0"
+                     TextChanged="MattingImagePathBox_Changed" />
+            <TextBlock x:Name="MattingStatusText" Style="{StaticResource Label}"
+                       TextWrapping="Wrap" Margin="0,6,0,0" />
+
+            <Border Height="1" Background="{StaticResource Line}" Margin="0,12,0,8" />
+            <TextBlock Text="OBS 低延迟通道（仅本机）" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,0,6"
+                       Text="OBS 媒体源 → 取消「本地文件」→ 输入 tcp://127.0.0.1:27185 → 输入格式 flv → FFmpeg 选项 fflags=nobuffer → 网络缓冲 0。不经过虚拟摄像头。" />
+            <CheckBox x:Name="ObsPluginBox" Content="启用 OBS 插件共享内存（最低延迟）"
+                      Foreground="{StaticResource Fg}" Margin="0,4,0,4"
+                      Checked="ObsPluginBox_Changed" Unchecked="ObsPluginBox_Changed" />
+            <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,0,6"
+                       Text="OBS 来源选「CamTransmitter（共享内存，低延迟）」；插件只读 PC 已抠像的 BGRA 帧，不占独显、不经过 FFmpeg。" />
+            <TextBlock x:Name="ObsTcpStatus" Style="{StaticResource Label}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- ===== 底部：日志 ===== -->
+    <Border Grid.Row="2" Background="{StaticResource Panel}" CornerRadius="6" Margin="0,10,0,0">
+      <ListBox x:Name="LogList" Background="Transparent" BorderThickness="0"
+               Foreground="{StaticResource Muted}" FontFamily="Consolas" FontSize="12"
+               ScrollViewer.HorizontalScrollBarVisibility="Auto">
+        <ListBox.ItemContainerStyle>
+          <Style TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="Background" Value="Transparent" />
+          </Style>
+        </ListBox.ItemContainerStyle>
+      </ListBox>
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CamTransmitter</string>
+    <string name="action_start">开始</string>
+    <string name="action_stop">停止</string>
+    <string name="action_settings">设置</string>
+    <!-- 「关闭预览」那一对。只影响这台手机屏幕上显示什么，推流照跑 -->
+    <string name="action_hide_preview">隐藏预览</string>
+    <string name="action_show_preview">显示预览</string>
+    <!-- 「保存视频」那一对。把同一份编码结果写进相册，不二次编码 -->
+    <string name="action_save_video">保存视频</string>
+    <string name="action_stop_saving">停止保存</string>
+    <string name="status_idle">空闲 — 端口 %1$d 未监听</string>
+    <string name="status_starting">正在启动…</string>
+    <string name="status_waiting">已监听 %1$s:%2$d — 等待 PC 连接</string>
+    <string name="status_streaming">推流中 %1$d×%2$d@%3$d — 已连接 %4$s</string>
+    <string name="status_error">错误：%1$s</string>
+    <!-- RTMP 那一行。和上面 PC 的 TCP 状态分开：两条链路互不影响 -->
+    <string name="status_rtmp_idle">RTMP 随推流启动（端口 %1$d）</string>
+    <string name="status_rtmp_listening">RTMP %1$s — %2$d 个观看</string>
+    <string name="status_rtmp_hint">RTMP：%1$s</string>
+    <string name="status_rtmp_off">RTMP 未监听</string>
+    <!-- OBS 低延迟出口：裸 FLV over TCP，和 RTMP 并列但延迟低得多 -->
+    <string name="status_obs_idle">OBS 低延迟出口随推流启动（端口 %1$d）</string>
+    <string name="status_obs_listening">OBS 低延迟 %1$s — %2$d 个连接</string>
+    <string name="status_obs_hint">OBS 低延迟：%1$s</string>
+    <string name="status_obs_off">OBS 低延迟出口未监听</string>
+    <!-- 相册录制那一行。同样是独立的一路出口，不覆盖上面两行 -->
+    <string name="record_status_unsupported">保存视频需要 Android 10 及以上（当前 API %1$d）</string>
+    <string name="record_status_armed">保存视频：推流开始时自动保存</string>
+    <string name="record_status_waiting">保存视频：等待关键帧…</string>
+    <string name="record_status_recording">保存视频：%1$s（已完成 %2$d 段）</string>
+    <string name="record_status_error">保存视频失败：%1$s</string>
+
+    <!-- 设置面板 -->
+    <string name="settings_title">采集设置</string>
+    <string name="settings_close">关闭</string>
+    <string name="settings_resolution">分辨率</string>
+    <string name="settings_fps">帧率</string>
+    <string name="settings_bitrate">码率</string>
+    <string name="settings_zoom">变焦</string>
+    <string name="settings_stabilization">防抖</string>
+    <string name="settings_focus">对焦</string>
+    <string name="settings_exposure">曝光补偿</string>
+    <string name="settings_hdr">HDR（10-bit / HEVC）</string>
+    <string name="settings_hdr_unsupported">这台设备的相机没有声明 10-bit 动态范围档位，HDR 用不了</string>
+    <string name="settings_hdr_rejected">设备声明支持但编码器编不出 10-bit，已自动退回 SDR</string>
+
+    <!-- 抠像。和 PC 端「画面（仅本机）」那块是两回事：这里改的是推出去的画面。 -->
+    <string name="settings_matting">实时人物抠像（手机端）</string>
+    <string name="settings_matting_background">背景</string>
+    <string name="settings_matting_backend">推理硬件</string>
+    <string name="settings_matting_solid">纯色背景</string>
+    <string name="settings_matting_image">选择背景图片…</string>
+    <string name="settings_matting_image_change">更换背景图片…</string>
+    <string name="settings_matting_note">透明 = 预览棋盘格 / 推流绿幕；手机抠像打开时自动用 SDR（GLES 中间面不带 HLG 标记）</string>
+    <string name="settings_matting_unavailable">这台设备不支持手机端抠像（需要 Android 8.0+）</string>
+    <string name="settings_lens">镜头</string>
+    <!--
+      和 PC 端 LensBox 的第一项同名同义（StreamViewModel 里那个「逻辑摄像头（多摄自动）」）：
+      这是两台机器上**同一个概念**，名字不一样的话用户没法把两边对上。
+    -->
+    <string name="lens_logical">逻辑摄像头（多摄自动）</string>
+    <string name="settings_unsupported">设备不支持</string>
+    <string name="settings_unavailable">还没读到设备能力，稍等一下再试</string>
+
+    <!-- 诊断探针（仅 debug 包，长按「设置」触发） -->
+    <string name="probe_menu_title">诊断</string>
+    <string name="probe_hdr_item">HDR go/no-go 探针（约 10 秒）</string>
+    <string name="probe_cover_item">背屏预览探针（15 秒，要转头看背屏）</string>
+    <string name="probe_title">HDR 探针结果</string>
+    <string name="probe_cover_title">背屏探针结果</string>
+    <string name="probe_status">正在跑探针…（相机会被独占）</string>
+    <string name="probe_need_idle">先停止推流再跑探针，它要独占相机</string>
+    <string name="probe_running">探针正在跑，等一下再开始</string>
+    <string name="resolution_value">%1$d×%2$d · %3$s</string>
+    <string name="fps_value">%1$d fps</string>
+
+    <string name="stab_off">关闭</string>
+    <string name="stab_on">开启</string>
+    <string name="stab_preview">仅预览时</string>
+
+    <string name="af_off">固定对焦</string>
+    <string name="af_auto">自动</string>
+    <string name="af_macro">微距</string>
+    <string name="af_video">连续视频</string>
+    <string name="af_picture">连续图像</string>
+    <string name="af_edof">全焦段</string>
+</resources>

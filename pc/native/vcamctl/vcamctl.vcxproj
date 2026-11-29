@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{9D2F4B18-6E3A-4C57-A908-71B5E4C2D38F}</ProjectGuid>
+    <RootNamespace>vcamctl</RootNamespace>
+    <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <PropertyGroup>
+    <!-- 和 DLL 同一个输出目录，**故意的** —— `vcamctl register` 不指定 dll 路径时
+         就在自己旁边找 CamTransmitterVcamSource.dll，构建完即用，不用配路径。
+         （这里原来写的是那个命令行开关的名字，含两个连字符；XML 注释里
+           连续两个连字符是非法的，MSBuild 会直接报 MSB4025。） -->
+    <OutDir>$(MSBuildThisFileDirectory)..\bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildThisFileDirectory)..\obj\vcamctl\$(Platform)\$(Configuration)\</IntDir>
+    <TargetName>vcamctl</TargetName>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <!-- 直接复用 DLL 那边的 Common.h / Guids.h。**CLSID 只能有一个定义**：
+           `MFCreateVirtualCamera` 的 sourceId 字符串、注册表键路径、
+           Frame Server 的 CoCreateInstance，三处必须是同一个值。
+           让 vcamctl 自己抄一份 GUID 意味着它们可以漂移，而漂移的症状
+           就是那个熟悉的「摄像头就是不出现」。 -->
+      <AdditionalIncludeDirectories>$(ProjectDir)..\CamTransmitterVcamSource;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>
+        WIN32;_CONSOLE;
+        UNICODE;_UNICODE;
+        WIN32_LEAN_AND_MEAN;NOMINMAX;
+        _WIN32_WINNT=0x0A00;
+        NTDDI_VERSION=0x0A00000C;
+        %(PreprocessorDefinitions)
+      </PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <!-- Mfsensorgroup: MFCreateVirtualCamera / MFIsVirtualCameraTypeSupported。
+                       ★ 它**不在** mfplat.lib 里，漏了就是一串 LNK2019，
+                         而那个错误的字面意思会让人以为是 SDK 版本不对。 -->
+      <!-- mf.lib: MFEnumDeviceSources。
+                 这个**不在** mfplat.lib 里，也不在 Mfsensorgroup.lib 里 ——
+                 它自己一个 lib（已在本机 um\x64\mf.lib 里核对过符号）。
+                 少了它就是一条 LNK2019，而「枚举设备」和「创建虚拟摄像头」
+                 看着像同一块功能，很容易以为 mfplat 就够了。 -->
+      <!-- advapi32: RegCreateKeyEx / SetNamedSecurityInfo / 安全描述符 -->
+      <!-- user32: SetConsoleCtrlHandler -->
+      <!-- strmiids / quartz: DirectShow 那一侧。**一条都不用写错** ——
+                        `Registration.cpp` 的 `IFilterMapper2::UnregisterFilter`
+                        （摘 DShow 设备类别里的实例）和 `DshowSelfTest.cpp` 的
+                        `CLSID_FilterGraph` / `CLSID_MemoryAllocator` /
+                        `CLSID_VideoInputDeviceCategory` / `IID_IMemInputPin` 全在这里。
+                        少了它们是几条 LNK2019（LNK2001 那些未解析的外部符号），
+                        而错误里出现的名字会让人以为「DirectShow 头没装」。
+                        已核对过：`um\x64\quartz.lib` 和 `um\x64\strmiids.lib` 都在。 -->
+      <!-- oleaut32: VariantInit / VariantClear（`list` 读设备属性包）。 -->
+      <AdditionalDependencies>mf.lib;mfplat.lib;mfuuid.lib;Mfsensorgroup.lib;quartz.lib;strmiids.lib;ole32.lib;oleaut32.lib;uuid.lib;advapi32.lib;user32.lib;cfgmgr32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <Optimization>Disabled</Optimization>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Link>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="Backend.cpp" />
+    <ClCompile Include="DshowSelfTest.cpp" />
+    <ClCompile Include="Main.cpp" />
+    <ClCompile Include="Registration.cpp" />
+    <ClCompile Include="SelfTest.cpp" />
+    <ClCompile Include="VcamSession.cpp" />
+    <!-- DLL 工程里的 GUID 定义，直接拿来编。见上面 AdditionalIncludeDirectories 的注释。 -->
+    <ClCompile Include="..\CamTransmitterVcamSource\Guids.cpp" />
+    <!-- `vcamctl geometry` 要读写和 DLL 完全同一份配置。**必须共用这一个实现**：
+         路径拼法、clamp 规则、奇数抹平只要有一处不一致，「写进去的」和「读出来的」
+         就是两个值，而症状是「改了配置没反应」—— 正是这个文件要防的那件事。
+         它不依赖 Log.cpp（不写日志），所以 vcamctl 编得动。见 VcamConfig.h 的说明。 -->
+    <ClCompile Include="..\CamTransmitterVcamSource\VcamConfig.cpp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClInclude Include="Backend.h" />
+    <ClInclude Include="DshowSelfTest.h" />
+    <ClInclude Include="Registration.h" />
+    <ClInclude Include="SelfTest.h" />
+    <ClInclude Include="VcamSession.h" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

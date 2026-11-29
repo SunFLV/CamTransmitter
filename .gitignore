@@ -1,0 +1,59 @@
+# ---- Android / Gradle ----
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+.cxx/
+.externalNativeBuild/
+
+# ---- .NET ----
+pc/**/bin/
+pc/**/obj/
+pc/.vs/
+*.user
+*.suo
+
+# ---- Native (MSVC) ----
+pc/native/**/Debug/
+pc/native/**/Release/
+pc/native/**/x64/
+pc/native/**/Win32/
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.obj
+.vs/
+
+# ---- Vendored third-party (fetched, not committed) ----
+third_party/
+
+# ---- WorkBuddy / scratch ----
+.workbuddy/
+.scratch/
+
+# ---- Editor / OS ----
+.idea/
+.vscode/*
+!.vscode/settings.json.example
+*.swp
+Thumbs.db
+desktop.ini
+
+# ---- Build artifacts we never commit ----
+dist/
+tools/bin/
+
+# ---- OBS plugin scratch ----
+pc/obs-plugin/obs.zip
+pc/obs-plugin/obs-*.tar.gz
+pc/obs-plugin/obs_exports.txt
+
+# ---- Python ----
+__pycache__/
+*.pyc

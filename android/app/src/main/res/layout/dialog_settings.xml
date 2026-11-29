@@ -1,0 +1,273 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  设置面板。刻意只用框架自带的控件（SeekBar / Spinner），不引 AndroidX Material：
+  引进来会连带把 appcompat + core + lifecycle 一起拉进来，还要做主题迁移，
+  收益（滑块好看点）和成本不匹配，也和 README 里「刻意压缩构建失败面」的取舍冲突。
+
+  改动是**即时生效**的（热参数不需要重启流水线），所以这里没有「确定/取消」，
+  只有一个「关闭」。真实生效值会经 onState 回灌回来刷新这些控件。
+-->
+<!--
+  这份内容有**两个宿主**（见 SettingsDialogController）：
+  - 预览开着 → 塞进 AlertDialog，浮在画面上的一小块面板；
+  - 预览藏着 → 塞进 activity_main 里的全屏设置页。
+
+  所以这里**不设高度上限**，高度交给宿主决定：对话框那边由对话框窗口的尺寸压着，
+  全屏页那边被强制成 match_parent。原来在这里挂过一个 `android:maxHeight="480dp"`，
+  那是空转 —— 框架里只有 ImageView / ProgressBar 认这个属性，ScrollView 不读它，
+  真正在限高的从来是屏幕本身。留在那儿只会让下一个人以为它管用。
+-->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="24dp"
+        android:paddingTop="8dp"
+        android:paddingRight="24dp"
+        android:paddingBottom="8dp">
+
+        <!--
+          镜头。放在分辨率**前面**是有意的：它决定了下面那张分辨率表能列哪些档 ——
+          锁了超广角之后 4K 可能就没了，先选镜头再选分辨率才顺。
+          [SettingsDialogController] 用目标镜头的能力表和逻辑相机取交集来填下拉框。
+
+          它也是**冷参数**（要重建相机会话），但比改分辨率轻一档：编码器实例不用换。
+          界面上不区分这层差别，因为手感一样都是黑 200–500ms。
+        -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_lens"
+            android:textAppearance="?android:attr/textAppearanceMedium" />
+
+        <Spinner
+            android:id="@+id/lens_spinner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <!--
+          分辨率 / 帧率。这两个是**冷参数**：改完要重建编码器和相机会话（约 200–500ms 黑屏），
+          但 TCP 连接不断、PC 端不需要重连。放在最上面是因为它们对画面影响最大。
+        -->
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_resolution"
+            android:textAppearance="?android:attr/textAppearanceMedium" />
+
+        <Spinner
+            android:id="@+id/resolution_spinner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/settings_fps"
+            android:textAppearance="?android:attr/textAppearanceMedium" />
+
+        <Spinner
+            android:id="@+id/fps_spinner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <!--
+          HDR。也是**冷参数**：开了之后整条流从 H.264 换成 HEVC Main10，
+          编码器实例整个换掉，所以放在分辨率/帧率旁边。
+
+          PC 端会跟着换解码器 —— 那条通知走的是配置包上的 flags 位，不是状态 JSON，
+          理由见 FrameCodec.FLAG_CODEC_HEVC。
+        -->
+        <Switch
+            android:id="@+id/hdr_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/settings_hdr" />
+
+        <!--
+          开关被钳住的原因。设备不支持时**不该显示这个开关**，但与其把控件藏起来
+          （用户会以为 App 坏了），不如显示出来并说清为什么点不动。
+        -->
+        <TextView
+            android:id="@+id/hdr_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="?android:attr/textAppearanceSmall"
+            android:visibility="gone" />
+
+        <!-- 码率 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/settings_bitrate"
+                android:textAppearance="?android:attr/textAppearanceMedium" />
+
+            <TextView
+                android:id="@+id/bitrate_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="?android:attr/textAppearanceMedium" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/bitrate_seek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <!-- 变焦 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/settings_zoom"
+                android:textAppearance="?android:attr/textAppearanceMedium" />
+
+            <TextView
+                android:id="@+id/zoom_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="?android:attr/textAppearanceMedium" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/zoom_seek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100" />
+
+        <!-- 防抖 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/settings_stabilization"
+            android:textAppearance="?android:attr/textAppearanceMedium" />
+
+        <Spinner
+            android:id="@+id/stabilization_spinner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <!-- 对焦 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/settings_focus"
+            android:textAppearance="?android:attr/textAppearanceMedium" />
+
+        <Spinner
+            android:id="@+id/focus_spinner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <!-- 曝光补偿 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/settings_exposure"
+                android:textAppearance="?android:attr/textAppearanceMedium" />
+
+            <TextView
+                android:id="@+id/exposure_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="?android:attr/textAppearanceMedium" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/exposure_seek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <!--
+          实时抠像。开关是 REBUILD（相机输出目标从编码器面换成 GLES 中间面），
+          背景模式是 HOT（合成器每帧读配置）；推理硬件 / 纯色 / 图片是本机偏好，
+          不进 StreamSettings、不发 PC。
+        -->
+        <Switch
+            android:id="@+id/matting_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_matting" />
+
+        <TextView
+            android:id="@+id/matting_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_matting_note"
+            android:textAppearance="?android:attr/textAppearanceSmall" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_matting_background"
+            android:textAppearance="?android:attr/textAppearanceMedium" />
+
+        <Spinner
+            android:id="@+id/matting_background_spinner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_matting_backend"
+            android:textAppearance="?android:attr/textAppearanceMedium" />
+
+        <Spinner
+            android:id="@+id/matting_backend_spinner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_matting_solid"
+            android:textAppearance="?android:attr/textAppearanceMedium" />
+
+        <Spinner
+            android:id="@+id/matting_solid_spinner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Button
+            android:id="@+id/matting_image_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_matting_image" />
+
+    </LinearLayout>
+</ScrollView>

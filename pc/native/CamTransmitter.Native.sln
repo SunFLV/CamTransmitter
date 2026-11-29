@@ -1,0 +1,52 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+# KEEP THIS FILE PURE ASCII.
+# Unlike the .vcxproj files (which carry an XML encoding declaration and are
+# therefore read as UTF-8), a .sln has no encoding declaration. MSBuild parses
+# it in the console OEM codepage -- 936/GBK on a Chinese Windows. UTF-8 Chinese
+# comment bytes then decode as GBK, and a lead byte can consume the newline that
+# follows it, merging the next line into the comment. The first Project(...)
+# line below was silently eaten this way once: the solution still "built
+# successfully" while quietly compiling only one of the two projects.
+#
+# This solution is deliberately SEPARATE from pc\CamTransmitter.sln:
+# dotnet build cannot build a .vcxproj (the MSBuild inside the .NET SDK has no
+# C++ targets), so putting this project in that solution would break
+# `dotnet build pc\CamTransmitter.sln`, which is the repo's only build command.
+# Two independent commands:
+#     dotnet build pc\CamTransmitter.sln     (managed side, from the repo root)
+#     pc\native\build-native.cmd             (native side, this file)
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "CamTransmitterVcamSource", "CamTransmitterVcamSource\CamTransmitterVcamSource.vcxproj", "{7B3E5A21-9C4F-4D6A-B8E2-1F0C3D9A6E55}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vcamctl", "vcamctl\vcamctl.vcxproj", "{9D2F4B18-6E3A-4C57-A908-71B5E4C2D38F}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "CamTransmitterVcamDshow", "CamTransmitterVcamDshow\CamTransmitterVcamDshow.vcxproj", "{C81A6D42-3F57-4E90-B6D3-9A2E5C7F1B08}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{7B3E5A21-9C4F-4D6A-B8E2-1F0C3D9A6E55}.Debug|x64.ActiveCfg = Debug|x64
+		{7B3E5A21-9C4F-4D6A-B8E2-1F0C3D9A6E55}.Debug|x64.Build.0 = Debug|x64
+		{7B3E5A21-9C4F-4D6A-B8E2-1F0C3D9A6E55}.Release|x64.ActiveCfg = Release|x64
+		{7B3E5A21-9C4F-4D6A-B8E2-1F0C3D9A6E55}.Release|x64.Build.0 = Release|x64
+		{9D2F4B18-6E3A-4C57-A908-71B5E4C2D38F}.Debug|x64.ActiveCfg = Debug|x64
+		{9D2F4B18-6E3A-4C57-A908-71B5E4C2D38F}.Debug|x64.Build.0 = Debug|x64
+		{9D2F4B18-6E3A-4C57-A908-71B5E4C2D38F}.Release|x64.ActiveCfg = Release|x64
+		{9D2F4B18-6E3A-4C57-A908-71B5E4C2D38F}.Release|x64.Build.0 = Release|x64
+		{C81A6D42-3F57-4E90-B6D3-9A2E5C7F1B08}.Debug|x64.ActiveCfg = Debug|x64
+		{C81A6D42-3F57-4E90-B6D3-9A2E5C7F1B08}.Debug|x64.Build.0 = Debug|x64
+		{C81A6D42-3F57-4E90-B6D3-9A2E5C7F1B08}.Release|x64.ActiveCfg = Release|x64
+		{C81A6D42-3F57-4E90-B6D3-9A2E5C7F1B08}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {C4E7A1B2-5D83-4F26-9E14-8A3C6B7D2F59}
+	EndGlobalSection
+EndGlobal

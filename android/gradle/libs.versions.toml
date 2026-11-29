@@ -1,0 +1,18 @@
+# 版本集中管理。所有版本号都经过 maven-metadata.xml 实际核实，不要凭记忆填。
+#
+# 注意：这里**没有** Kotlin 版本。AGP 9.0 起内置 Kotlin 支持并自带 Kotlin 编译器，
+# 手动应用 org.jetbrains.kotlin.android 或声明其版本都会导致构建失败。
+# 详见 https://developer.android.com/build/migrate-to-built-in-kotlin
+[versions]
+agp = "9.4.1"
+
+# M1 阶段刻意不引入任何外部依赖（AndroidX / Compose / Material 都不用）。
+# 目的：M1 只验证视频管线，构建失败面越小越好。
+# M2 需要 AndroidX lifecycle / ForegroundService 时在这里加，届时用
+#   curl https://dl.google.com/dl/android/maven2/androidx/<group>/<artifact>/maven-metadata.xml
+# 核实版本再填。
+
+[libraries]
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

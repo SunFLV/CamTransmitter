@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>CamTransmitter.Adb</RootNamespace>
+  </PropertyGroup>
+
+  <!-- 零依赖：只是 adb.exe 的一个薄封装，用 Process 就行 -->
+
+</Project>

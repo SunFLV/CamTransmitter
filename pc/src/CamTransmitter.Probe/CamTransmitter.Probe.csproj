@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>CamTransmitter.Probe</RootNamespace>
+    <AssemblyName>ctprobe</AssemblyName>
+    <!-- decode 自检里要 fixed 一块 BGRA 缓冲区喂 PixelConverter -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CamTransmitter.Core\CamTransmitter.Core.csproj" />
+    <ProjectReference Include="..\CamTransmitter.Adb\CamTransmitter.Adb.csproj" />
+    <ProjectReference Include="..\CamTransmitter.Decode\CamTransmitter.Decode.csproj" />
+  </ItemGroup>
+
+</Project>

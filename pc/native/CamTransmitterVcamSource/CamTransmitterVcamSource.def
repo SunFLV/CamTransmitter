@@ -1,0 +1,17 @@
+; COM in-proc server 的四个标准导出。
+;
+; 为什么要 .def 而不是 __declspec(dllexport)：
+;   * STDAPI 展开成 __stdcall，x64 上虽然没有名字修饰问题，但显式列出来
+;     能让「到底导出了什么」一眼可见 —— 这个 DLL 里**别的什么都不该导出**。
+;   * PRIVATE 让这些名字不进导入库。这个 DLL 本来也不给别人链接，
+;     但少了 .lib 就少一个被人误用成静态依赖的机会。
+;
+; 顺序别改：regsvr32 / vcamctl 都按名字找，不按序号。
+
+LIBRARY CamTransmitterVcamSource
+
+EXPORTS
+    DllGetClassObject   PRIVATE
+    DllCanUnloadNow     PRIVATE
+    DllRegisterServer   PRIVATE
+    DllUnregisterServer PRIVATE

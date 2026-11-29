@@ -1,0 +1,19 @@
+<Project>
+
+  <!--
+    只放各工程都适用的东西。**TargetFramework 刻意不在这里设** ——
+    Core/Decode/Adb 是 net8.0（可单测、不依赖 Windows），App 是 net8.0-windows（WPF）。
+    在这里统一设会让 App 那个值被 Directory.Build.props 覆盖掉（它的求值顺序在前）。
+  -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <!-- 关掉「自动生成 AssemblyInfo」，版本号在下面集中写 -->
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+</Project>

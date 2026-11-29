@@ -1,0 +1,76 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>CamTransmitter.App</RootNamespace>
+    <AssemblyName>CamTransmitter</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <!--
+      必须覆盖 Directory.Build.props 里的 true。
+      WPF 的数据绑定引擎会调 XmlLanguage.GetSpecificCulture()，而它在
+      InvariantGlobalization 下解析不了 'en-us' —— 抛 InvalidOperationException，
+      时机是窗口第一次布局，表现为「双击没反应 / 窗口闪一下就没了」。
+      只有 Core/Adb 那种纯逻辑工程适合开这个开关。
+    -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- 预览那条路要 fixed 一块 BGRA 缓冲区喂 PixelConverter -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <!--
+      显式 x64。DirectML 包的 targets 只在 PlatformTarget=x64 时才会把
+      DirectML.dll 拷到输出目录；不写这一行，onnxruntime.dll 在运行时找不到 DML，
+      AppendExecutionProvider_DML 抛异常 → 静默落 CPU（就是「PC 抠像没走显卡」）。
+    -->
+    <PlatformTarget>x64</PlatformTarget>
+
+    <!-- 原生侧的 Release 输出目录（pc/native/bin/x64/Release）。只 x64：Frame Server 只有 x64。 -->
+    <VcamNativeDir>$(MSBuildThisFileDirectory)..\..\native\bin\x64\Release</VcamNativeDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 直接引一次，确保它的 build targets 参与本工程的输出复制（见上面的 PlatformTarget）。 -->
+    <PackageReference Include="Microsoft.AI.DirectML" Version="1.15.4" />
+    <ProjectReference Include="..\CamTransmitter.Core\CamTransmitter.Core.csproj" />
+    <ProjectReference Include="..\CamTransmitter.Adb\CamTransmitter.Adb.csproj" />
+    <ProjectReference Include="..\CamTransmitter.Decode\CamTransmitter.Decode.csproj" />
+  </ItemGroup>
+
+  <!--
+    「安装虚拟摄像头」那个按钮要用的原生文件，放到 CamTransmitter.exe **旁边**：
+    vcamctl.exe 一个，加两个后端各自的 DLL（CamTransmitterVcamSource.dll = MF、
+    CamTransmitterVcamDshow.dll = DirectShow）。
+
+    必须同目录：`vcamctl register` 没显式给 DLL 路径时就在自己旁边按后端找对应 DLL
+    （Main.cpp 用 GetModuleFileName 取目录），拆开放就装不上，而且失败得没头没脑。
+
+    ⚠️ 必须是**条件项**：没跑过 pc\native\build-native.cmd 的机器上这些文件不存在，
+    无条件项会让 dotnet build 直接 MSB3030 失败 —— 而「PC 端应用」本身不该因为
+    没编译原生侧就构建不出来。缺了就是「这个构建不带虚拟摄像头功能」，界面会说出来。
+
+    CopyToOutputDirectory 管 dotnet build / F5；CopyToPublishDirectory 管 dotnet publish。
+    少一个就会出现「本机跑得动、打出来的包里没有」，而 zip 正是从 publish 目录压的。
+
+    Link 只用文件名：不加的话文件会落在输出目录里一串 ..\..\native\... 的镜像路径下。
+  -->
+  <ItemGroup>
+    <None Include="$(VcamNativeDir)\vcamctl.exe"
+          Condition="Exists('$(VcamNativeDir)\vcamctl.exe')"
+          Link="vcamctl.exe" Visible="false"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(VcamNativeDir)\CamTransmitterVcamSource.dll"
+          Condition="Exists('$(VcamNativeDir)\CamTransmitterVcamSource.dll')"
+          Link="CamTransmitterVcamSource.dll" Visible="false"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(VcamNativeDir)\CamTransmitterVcamDshow.dll"
+          Condition="Exists('$(VcamNativeDir)\CamTransmitterVcamDshow.dll')"
+          Link="CamTransmitterVcamDshow.dll" Visible="false"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

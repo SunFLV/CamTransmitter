@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  纯黑配色。**这是给 OLED 省电的，不是为了好看。**
+
+  之前用的是 manifest 里内联的 `Theme.Material.NoActionBar.Fullscreen`，它的
+  windowBackground 是深灰（约 #303030），于是屏幕上每一块「空白」—— 预览四周的
+  letterbox 黑边、全屏设置页的底 —— 都在发光耗电。手机架着长时间推流时，这些
+  面积加起来比画面本身还大。
+
+  **只改底色，不动控件的配色**（按钮 / 滑块 / 文字仍走 Material 深色那一套）：
+  那些地方面积小，强行涂黑反而看不出边界在哪。
+
+  注意这是**界面**的事，和推流里的像素无关（PC 那边收到的画面一个比特都没变）。
+-->
+<resources>
+
+  <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+    <item name="android:windowBackground">#FF000000</item>
+    <item name="android:colorBackground">#FF000000</item>
+  </style>
+
+  <!--
+    对话框用（设置面板 + 两个诊断对话框）。
+    窗口背景直接抹成纯黑，代价是丢掉圆角和投影，变成一块方块 —— 可以接受：
+    这个对话框**只在预览开着的时候用**（浮在画面上，见 SettingsDialogController 的
+    双宿主），背后有画面，黑块的边界照样看得出来。预览藏着的时候走的是全屏设置页。
+  -->
+  <style name="AppDialogTheme" parent="@android:style/Theme.Material.Dialog.Alert">
+    <item name="android:windowBackground">#FF000000</item>
+    <item name="android:colorBackground">#FF000000</item>
+  </style>
+
+</resources>

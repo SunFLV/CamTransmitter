@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>CamTransmitter.Decode</RootNamespace>
+    <!-- 允许 P/Invoke 相关的不安全代码（sws_scale / av_frame 直接摸指针） -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FFmpeg.AutoGen" Version="8.1.0" />
+    <!--
+      PC 端抠像：DirectML 一个 EP 覆盖 N/A/I 三家显卡，不用装 CUDA；
+      配不起来时 PersonMatting 自己退回 CPU，不会让整条推流链挂掉。
+    -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CamTransmitter.Core\CamTransmitter.Core.csproj" />
+  </ItemGroup>
+
+  <!--
+    原生 DLL 不进版本库：third_party/ 里只放「从哪来的、怎么换」的说明。
+    构建时直接从本地那份 BtbN LGPL shared 构建拷进输出目录 —— FFmpeg.AutoGen
+    是 P/Invoke，运行时从 AppContext.BaseDirectory 找 avcodec-62.dll 这些。
+
+    用 LGPL 构建而不是本机的 gyan full_build：后者是 GPL，出货会污染许可
+    （见计划的风险 9）。PC 端只解码不编码，LGPL 里该有的解码器一个不少。
+  -->
+  <ItemGroup>
+    <FFmpegNative Include="$(MSBuildThisFileDirectory)..\..\..\third_party\ffmpeg-lgpl-shared\bin\*.dll" />
+    <None Include="@(FFmpegNative)" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- 分割模型 Apache-2.0，跟 FFmpeg 的 LGPL 不冲突；放输出目录的 models\ 下。 -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)..\..\assets\models\selfie_segmentation_landscape.onnx"
+          CopyToOutputDirectory="PreserveNewest"
+          Link="models\selfie_segmentation_landscape.onnx" />
+  </ItemGroup>
+
+</Project>

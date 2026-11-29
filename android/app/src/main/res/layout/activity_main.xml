@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M1 只求最短路径看到画面，所以界面刻意极简：
+  全屏预览 + 底部一条状态栏和开始/停止按钮。
+  后续会在这里加分辨率/帧率/镜头选择面板。
+
+  ⚠️ 预览面必须包在 PreviewLayout 里：手机屏幕几乎都不是 16:9，
+  直接用 match_parent 的预览面会把画面拉伸（人脸变胖）。
+  PreviewLayout 按采集宽高比算出正确尺寸，多出来的边留黑。
+
+  ⚠️ 预览面是 SurfaceView，而且**不做本机预览旋转**。后者是有实测依据的，不是口味问题：
+  `SurfaceView` 把相机缓冲直接交给 SurfaceFlinger 合成，宿主 View 那套 `setRotation`/`setScaleX`
+  只作用于**宿主 View 的版面**，碰不到上屏的内容（实测 17 Pro：rotation=180 与 rotation=0 的
+  截图方向一个像素都不差，rotation=90 是把 2168×1220 的缓冲**拉伸**塞进变换后的 686×1220
+  外接矩形里）。为此换成过 `TextureView` + `setTransform(Matrix)`，画面确实转得动了，
+  但 16:9 的画面转 90° 之后是 9:16，在 2656×1220 的横屏上按「不裁切」只能缩成 686 宽的一条
+  （占屏宽 26%），要铺满就得裁掉约 2/3 —— 两条路都不划算，这个功能整个撤掉了。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <com.camtransmitter.ui.PreviewLayout
+        android:id="@+id/preview_box"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <SurfaceView
+            android:id="@+id/preview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center" />
+    </com.camtransmitter.ui.PreviewLayout>
+
+    <!--
+      预览的遮盖层 —— 「隐藏预览」是拿它盖住预览面，**不是把 preview_box 设成 GONE**。
+
+      ⚠️ 这条区别是整件事的关键，别顺手改掉：`SurfaceView` 一旦不可见就走
+      `surfaceDestroyed`，而 MainActivity 在那里会同步 `pipeline.stop()` ——
+      于是「隐藏预览」会顺手把推流一起关掉。盖住不动相机会话、不动编码器，
+      推流一个字节都不受影响，省下的是屏幕的电（OLED 上黑像素不发光）。
+
+      放在底部状态栏**之前**：盖住预览，但不盖状态栏 —— 推流状态得一直看得见，
+      也要有个地方能把预览开回来。
+    -->
+    <View
+        android:id="@+id/preview_cover"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FF000000"
+        android:visibility="gone" />
+
+    <!-- 底部状态栏刻意放在 PreviewLayout 外面，否则它也会被 letterbox 约束 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="#A0000000"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp" />
+
+        <!-- RTMP 地址单独一行：用户要把它复制到 OBS 里，所以可选中长按复制。
+             和上面的 PC 状态分开显示，两条链路的状态互不覆盖。 -->
+        <TextView
+            android:id="@+id/rtmp_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="#CCFFFFFF"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+
+        <!-- 相册录制单独一行。和 RTMP 那行合计是三路出口，提示互不覆盖：
+             录制出错时不能把用户正在复制的 RTMP 地址挤掉。关着时 GONE，不占地方。 -->
+        <TextView
+            android:id="@+id/record_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="#CCFFFFFF"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/action_start" />
+
+            <!-- 只在流水线跑起来之后可用：热参数要下发到活的相机和编码器上，
+                 没有设备能力（capabilities）也填不出下拉框 -->
+            <Button
+                android:id="@+id/settings"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:enabled="false"
+                android:text="@string/action_settings" />
+
+            <!--
+              隐藏/显示预览（OLED 省电）。**这个按钮只改这台手机屏幕上显示什么** ——
+              不碰相机会话、不通知 PC，所以它不进 StreamSettings（那是协议模型，
+              是要序列化发出去的）。文案在隐藏预览/显示预览之间切，和旁边那个
+              开始/停止同一套写法。
+
+              放在这一排而不是设置面板里，是因为：拨起来不用先开面板；而且面板是
+              模态的，放里面会变成「在对话框里拨开关 → 对话框当场要变成全屏页」。
+            -->
+            <Button
+                android:id="@+id/preview_toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="@string/action_hide_preview" />
+
+            <!--
+              保存视频到相册。同样放在这一排而不是设置面板里：它是一个随推流走的
+              会话开关，按下去立刻生效、要能一眼看到状态（见上面那行 record_status）。
+              状态存 UiPrefs，属于本机开关，不是要发给 PC 的 StreamSettings。
+            -->
+            <Button
+                android:id="@+id/save_video_toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="@string/action_save_video" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!--
+      全屏设置页。预览被藏着的时候，「设置」开的是这一页，而不是浮在预览上的面板 ——
+      已经没有画面要在旁边看了，面板占的那一小块就没意义，整页铺满、控件拉通整宽。
+      预览开着时仍然走原来的对话框（边调参数边看画面，这个能力不能丢）。
+
+      它排在最后，所以盖住包括底部状态栏在内的一切 —— 「全屏」就是这么来的。
+      内容容器由 SettingsDialogController 在 show() 时填。
+    -->
+    <LinearLayout
+        android:id="@+id/settings_page"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FF000000"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="24dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="16dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/settings_title"
+                android:textAppearance="?android:attr/textAppearanceLarge" />
+
+            <!--
+              面板模式下这个「关闭」是 AlertDialog 自带的；全屏页不是对话框，
+              按钮得自己有一个 —— 否则进了这一页就只能靠返回键（那只是兜底）。
+            -->
+            <Button
+                android:id="@+id/settings_page_close"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_close" />
+        </LinearLayout>
+
+        <!-- 高度交给 weight 撑满，控件自己在里面滚（内容容器不许 wrap_content，
+             否则长内容会被裁掉而不是滚动） -->
+        <FrameLayout
+            android:id="@+id/settings_page_content"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+    </LinearLayout>
+
+</FrameLayout>

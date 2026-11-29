@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="true" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <!--
+          MIUI 外屏（「连续性」）准入声明 —— MIX Flip 的外屏应用名单靠它。
+
+          `com.miui.fliphome` 的 `.settings.AppSettingOutsideActivity` 里那个
+          「可添加应用」列表，不是「所有已安装应用」：实测这台机器上装了 38 个第三方包，
+          只有 6 个在列表里（哔哩哔哩 / 米家 / 小米运动健康 / MixFlipTool / 相册 / 短信）。
+          名单怎么来的，见 `com.miui.fliphome` 的 `getContinuityPackages` /
+          `getContinuityActivities` / `checkContinuityApps` 一族方法 —— 它按应用的
+          manifest property 筛，而不是按包名硬编码。
+          对照组：`com.parallelc.mixfliptool`（一个专门为 MIX Flip 写的第三方工具）
+          在 `<application>` 里声明的就是这一条，`android:value="5"`。
+
+          合上盖子跑我们的 App，不声明这条会被系统挡在门外，提示「请展开到内屏继续操作」。
+
+          值 5 是照抄 MixFlipTool 的（同一台机器上唯一能验证的样本）；语义未知，
+          目前只知道它能让应用进入外屏候选名单。
+
+          `<property>` 是 API 31+ 的元素，minSdk 24 的设备会直接忽略，不影响别处。
+        -->
+        <property
+            android:name="miui.continuity.policy"
+            android:value="5" />
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="true"
+            android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

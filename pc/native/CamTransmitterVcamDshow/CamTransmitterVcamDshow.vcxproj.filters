@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="COM 外壳">
+      <UniqueIdentifier>{4d7eaf63-5a8b-4bc4-9c93-6fbd8e51a047}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="滤镜">
+      <UniqueIdentifier>{5e8fb074-6b9c-4cd5-ad04-70cea96b1582}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="共享核心">
+      <UniqueIdentifier>{6f9ac185-7cad-4de6-be15-81dfb07c2693}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClCompile Include="dllmain.cpp">
+      <Filter>COM 外壳</Filter>
+    </ClCompile>
+    <ClCompile Include="ClassFactory.cpp">
+      <Filter>COM 外壳</Filter>
+    </ClCompile>
+    <ClCompile Include="Enumerators.cpp">
+      <Filter>滤镜</Filter>
+    </ClCompile>
+    <ClCompile Include="MediaTypeUtils.cpp">
+      <Filter>滤镜</Filter>
+    </ClCompile>
+    <ClCompile Include="VcamFilter.cpp">
+      <Filter>滤镜</Filter>
+    </ClCompile>
+    <ClCompile Include="VcamOutPin.cpp">
+      <Filter>滤镜</Filter>
+    </ClCompile>
+    <ClCompile Include="..\CamTransmitterVcamSource\Guids.cpp">
+      <Filter>共享核心</Filter>
+    </ClCompile>
+    <ClCompile Include="..\CamTransmitterVcamSource\Log.cpp">
+      <Filter>共享核心</Filter>
+    </ClCompile>
+    <ClCompile Include="..\CamTransmitterVcamSource\Nv12.cpp">
+      <Filter>共享核心</Filter>
+    </ClCompile>
+    <ClCompile Include="..\CamTransmitterVcamSource\ShmemFrameSource.cpp">
+      <Filter>共享核心</Filter>
+    </ClCompile>
+    <ClCompile Include="..\CamTransmitterVcamSource\SyntheticFrameSource.cpp">
+      <Filter>共享核心</Filter>
+    </ClCompile>
+    <ClCompile Include="..\CamTransmitterVcamSource\VcamConfig.cpp">
+      <Filter>共享核心</Filter>
+    </ClCompile>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClInclude Include="DshowCommon.h">
+      <Filter>COM 外壳</Filter>
+    </ClInclude>
+    <ClInclude Include="ClassFactory.h">
+      <Filter>COM 外壳</Filter>
+    </ClInclude>
+    <ClInclude Include="Enumerators.h">
+      <Filter>滤镜</Filter>
+    </ClInclude>
+    <ClInclude Include="MediaTypeUtils.h">
+      <Filter>滤镜</Filter>
+    </ClInclude>
+    <ClInclude Include="VcamFilter.h">
+      <Filter>滤镜</Filter>
+    </ClInclude>
+    <ClInclude Include="VcamOutPin.h">
+      <Filter>滤镜</Filter>
+    </ClInclude>
+    <ClInclude Include="..\CamTransmitterVcamSource\Common.h">
+      <Filter>共享核心</Filter>
+    </ClInclude>
+    <ClInclude Include="..\CamTransmitterVcamSource\Clock.h">
+      <Filter>共享核心</Filter>
+    </ClInclude>
+    <ClInclude Include="..\CamTransmitterVcamSource\FrameSource.h">
+      <Filter>共享核心</Filter>
+    </ClInclude>
+    <ClInclude Include="..\CamTransmitterVcamSource\GuidUtil.h">
+      <Filter>共享核心</Filter>
+    </ClInclude>
+    <ClInclude Include="..\CamTransmitterVcamSource\Guids.h">
+      <Filter>共享核心</Filter>
+    </ClInclude>
+    <ClInclude Include="..\CamTransmitterVcamSource\Log.h">
+      <Filter>共享核心</Filter>
+    </ClInclude>
+    <ClInclude Include="..\CamTransmitterVcamSource\Nv12.h">
+      <Filter>共享核心</Filter>
+    </ClInclude>
+    <ClInclude Include="..\CamTransmitterVcamSource\ShmemFrameSource.h">
+      <Filter>共享核心</Filter>
+    </ClInclude>
+    <ClInclude Include="..\CamTransmitterVcamSource\SyntheticFrameSource.h">
+      <Filter>共享核心</Filter>
+    </ClInclude>
+    <ClInclude Include="..\CamTransmitterVcamSource\UniqueHandle.h">
+      <Filter>共享核心</Filter>
+    </ClInclude>
+    <ClInclude Include="..\CamTransmitterVcamSource\VcamConfig.h">
+      <Filter>共享核心</Filter>
+    </ClInclude>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="CamTransmitterVcamDshow.def" />
+  </ItemGroup>
+</Project>

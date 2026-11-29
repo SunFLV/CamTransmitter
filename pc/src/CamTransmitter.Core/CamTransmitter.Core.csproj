@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      刻意是 net8.0 而不是 net8.0-windows：这一层是纯协议逻辑，
+      不碰 socket 以外的任何系统接口，所以能在任何地方跑、也能直接单测。
+      WPF 那条依赖只允许出现在 CamTransmitter.App 里。
+    -->
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>CamTransmitter.Core</RootNamespace>
+    <!--
+      SharedMemoryWriter 要往映射进来的内存里直接写。这不是图快：契约里那套三槽
+      seqlock 的发布序列要求「递增 seqlock → 写字段 → memcpy → 再递增 seqlock」
+      这几步之间**不能被编译器或边界检查插进别的东西**，而 MemoryMappedViewAccessor
+      那种带边界检查的接口拿不到 ref、也就没法做 Interlocked。
+      Decode / App / Probe 三个工程本来就是这个设置。
+    -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- 零依赖：JSON 用框架自带的 System.Text.Json，和 Android 侧「不引依赖」的取舍一致 -->
+
+</Project>

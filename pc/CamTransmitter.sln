@@ -1,0 +1,55 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{338AA66D-237C-4AE7-95E3-52DB7CB29775}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CamTransmitter.Core", "src\CamTransmitter.Core\CamTransmitter.Core.csproj", "{9285CD48-658B-4046-A509-EC2297CF73D8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CamTransmitter.Probe", "src\CamTransmitter.Probe\CamTransmitter.Probe.csproj", "{CA85DA60-3943-4683-A2B7-34563F85E0FF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CamTransmitter.Adb", "src\CamTransmitter.Adb\CamTransmitter.Adb.csproj", "{05D1754F-E6A3-4943-90E2-9225F930DB6C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CamTransmitter.App", "src\CamTransmitter.App\CamTransmitter.App.csproj", "{FE6CC501-1D29-4761-9D0A-FDC409CB5C93}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CamTransmitter.Decode", "src\CamTransmitter.Decode\CamTransmitter.Decode.csproj", "{DC4FAA96-7399-4CD9-A746-8C475B4AABB5}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{9285CD48-658B-4046-A509-EC2297CF73D8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9285CD48-658B-4046-A509-EC2297CF73D8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9285CD48-658B-4046-A509-EC2297CF73D8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9285CD48-658B-4046-A509-EC2297CF73D8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CA85DA60-3943-4683-A2B7-34563F85E0FF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CA85DA60-3943-4683-A2B7-34563F85E0FF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CA85DA60-3943-4683-A2B7-34563F85E0FF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CA85DA60-3943-4683-A2B7-34563F85E0FF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{05D1754F-E6A3-4943-90E2-9225F930DB6C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{05D1754F-E6A3-4943-90E2-9225F930DB6C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{05D1754F-E6A3-4943-90E2-9225F930DB6C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{05D1754F-E6A3-4943-90E2-9225F930DB6C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FE6CC501-1D29-4761-9D0A-FDC409CB5C93}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FE6CC501-1D29-4761-9D0A-FDC409CB5C93}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FE6CC501-1D29-4761-9D0A-FDC409CB5C93}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FE6CC501-1D29-4761-9D0A-FDC409CB5C93}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DC4FAA96-7399-4CD9-A746-8C475B4AABB5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DC4FAA96-7399-4CD9-A746-8C475B4AABB5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DC4FAA96-7399-4CD9-A746-8C475B4AABB5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DC4FAA96-7399-4CD9-A746-8C475B4AABB5}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{9285CD48-658B-4046-A509-EC2297CF73D8} = {338AA66D-237C-4AE7-95E3-52DB7CB29775}
+		{CA85DA60-3943-4683-A2B7-34563F85E0FF} = {338AA66D-237C-4AE7-95E3-52DB7CB29775}
+		{05D1754F-E6A3-4943-90E2-9225F930DB6C} = {338AA66D-237C-4AE7-95E3-52DB7CB29775}
+		{FE6CC501-1D29-4761-9D0A-FDC409CB5C93} = {338AA66D-237C-4AE7-95E3-52DB7CB29775}
+		{DC4FAA96-7399-4CD9-A746-8C475B4AABB5} = {338AA66D-237C-4AE7-95E3-52DB7CB29775}
+	EndGlobalSection
+EndGlobal
